@@ -3,21 +3,33 @@ import { mdiBugOutline, mdiCheckCircleOutline, mdiContentSaveOutline, mdiDownloa
 import { useLocalStorage } from '@vueuse/core';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import ButtonIcon from './components/ButtonIcon.vue';
+import EventSearchForm from './components/EventSearchForm.vue';
 import MonthView from './components/MonthView.vue';
-import type { Activity, ActivityTaskItem, BackupEntry } from './types';
+import type { Activity, BackupEntry } from './types';
 import { getMonthsBetween, isSameMonth } from './utils/dateUtils';
 import { ACTIVITIES_STORAGE_KEY, BACKUPS_STORAGE_KEY, formatDate, getLocalStorageSizeMB, OLD_ACTIVITIES_KEY } from './utils/storage.utils';
 import { createDownloadLink } from './utils/utils';
+import type { Weekenders } from './utils/weekenders.types';
 
 const activities$ = useLocalStorage<Activity[]>(ACTIVITIES_STORAGE_KEY, []);
 const backups$ = useLocalStorage<BackupEntry[]>(BACKUPS_STORAGE_KEY, []);
 
-const newActivityState = reactive({
+type NewActivityState = {
+    showAddForm: boolean;
+    showSecondaryForm: boolean;
+    title: string;
+    startDate: string;
+    endDate: string;
+    links: Activity['links'];
+};
+
+const newActivityState = reactive<NewActivityState>({
     showAddForm: false,
     showSecondaryForm: false,
     title: '',
     startDate: '',
-    endDate: ''
+    endDate: '',
+    links: []
 });
 
 const displayedDebugInfo = ref<boolean>(false);
@@ -150,6 +162,7 @@ const MAIN_BUTTON_ACTIONS = {
         if (newActivityState.showSecondaryForm) {
             return 'Add Manual';
         }
+        return "";
     }
 };
 
@@ -175,30 +188,53 @@ const getActivitiesListForMonth = (month: Date): Activity[] => {
         .sort((a, b) => new Date(a.dateStart).getTime() - new Date(b.dateStart).getTime());
 };
 
+const resetNewActivityState = () => {
+    newActivityState.title = "";
+    newActivityState.startDate = "";
+    newActivityState.endDate = "";
+    newActivityState.links = [];
+    newActivityState.showAddForm = false;
+    newActivityState.showSecondaryForm = false;
+};
+
+const normalizeDateInput = (dateValue: Date | string): string => {
+    const parsedDate = new Date(dateValue);
+    if (Number.isNaN(parsedDate.getTime())) {
+        return "";
+    }
+    return parsedDate.toISOString().split('T')[0];
+};
+
+const onWeekenderEventSelected = (event: Weekenders.Event) => {
+    const importedLinks = (event.links ?? [])
+        .filter((link) => Boolean(link.url))
+        .map((link, index) => ({
+            id: `${Date.now()}-${index}`,
+            url: link.url,
+        }));
+
+    const eventDate = normalizeDateInput(event.sunday);
+    newActivityState.title = event.name;
+    newActivityState.startDate = eventDate;
+    newActivityState.endDate = eventDate;
+    newActivityState.links = importedLinks;
+    newActivityState.showSecondaryForm = false;
+    newActivityState.showAddForm = true;
+};
+
+const cancelAddActivity = () => {
+    resetNewActivityState();
+};
+
 const addActivitySubmit = () => {
     if (!newActivityState.title.trim() || !newActivityState.startDate) return;
-
-    const defaultTodo: ActivityTaskItem[] = [{
-        id: Date.now().toString(),
-        text: "Ticket event",
-        completed: false
-    },
-    {
-        id: Date.now().toString() + 1000,
-        text: "Train",
-        completed: false
-    }, {
-        id: Date.now().toString() + 2000,
-        text: "Hotel",
-        completed: false
-    }];
 
     const newActivity: Activity = {
         id: Date.now().toString(),
         title: newActivityState.title.trim(),
         dateStart: newActivityState.startDate,
         dateEnd: newActivityState.endDate || newActivityState.startDate,
-        links: [],
+        links: [...newActivityState.links],
         tasks: [],
         image: [],
         color: "white"
@@ -206,12 +242,7 @@ const addActivitySubmit = () => {
 
     activities$.value.push(newActivity);
 
-    // reset
-    newActivityState.title = "";
-    newActivityState.startDate = "";
-    newActivityState.endDate = "";
-    newActivityState.showAddForm = false;
-    newActivityState.showSecondaryForm = false;
+    resetNewActivityState();
 };
 
 const updateActivity = (updatedActivity: Activity) => {
@@ -351,6 +382,17 @@ const deleteActivity = (id: string) => {
                         type="date"
                         class="w-full px-4 py-2 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
 
+                    <div v-if="newActivityState.links.length > 0"
+                        class="mb-4 p-3 rounded-md bg-blue-50 border border-blue-200">
+                        <p class="text-sm font-medium text-blue-900 mb-2">Imported links</p>
+                        <ul class="space-y-1">
+                            <li v-for="link in newActivityState.links" :key="link.id"
+                                class="text-sm text-blue-800 break-all">
+                                {{ link.url }}
+                            </li>
+                        </ul>
+                    </div>
+
                     <div class="flex gap-3">
                         <button
                             @click="addActivitySubmit"
@@ -358,7 +400,7 @@ const deleteActivity = (id: string) => {
                             Create
                         </button>
                         <button
-                            @click="() => { newActivityState.showAddForm = false; newActivityState.showSecondaryForm = false; }"
+                            @click="cancelAddActivity"
                             class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 font-medium">
                             Cancel
                         </button>
@@ -369,20 +411,11 @@ const deleteActivity = (id: string) => {
             <!--                    -->
             <!-- SECONDARY ADD FORM -->
             <!--                    -->
-            <div v-if="newActivityState.showSecondaryForm" class="mb-8">
-                <div class="bg-white rounded-lg shadow-md p-6 max-w-md border border-gray-200">
-                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Second Form</h3>
-                    <div></div>
-
-                    <div class="flex gap-3 mt-4">
-                        <button
-                            @click="() => newActivityState.showSecondaryForm = false"
-                            class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 font-medium">
-                            Close
-                        </button>
-                    </div>
-                </div>
-            </div>
+            <EventSearchForm
+                v-if="newActivityState.showSecondaryForm"
+                class="mb-8"
+                @close="() => newActivityState.showSecondaryForm = false"
+                @select="onWeekenderEventSelected" />
 
             <div class="space-y-8">
                 <MonthView
