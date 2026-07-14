@@ -250,7 +250,7 @@ const deleteActivity = (id: string) => {
         <div class="container mx-auto px-4 py-8 max-w-7xl">
             <header class="mb-8">
                 <h1 class="text-4xl font-bold text-gray-800 mb-2"> Event Planner ({{ activities$.length }}) </h1>
-                <p class="text-gray-600">localStorage size ~ {{ getLocalStorageSizeMB() }}</p>
+                <p class="text-gray-600">localStorage size ~ {{ getLocalStorageSizeMB() }} MB</p>
             </header>
 
             <!-- Action Menu -->

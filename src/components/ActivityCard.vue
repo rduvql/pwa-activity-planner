@@ -519,7 +519,7 @@ const daysFromNow = (date: number | string | Date): string => {
                         data-delete-image
                         @click="handleDeleteImage(idx, $event)"
                         class="top-2 right-2 bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-md text-sm  group-hover:opacity-100 transition">
-                        {{ `${idx}` === imageToDelete ? 'Cofnirm ?' : 'Remove' }}
+                        {{ `${idx}` === imageToDelete ? 'Confirm ?' : 'Remove' }}
                     </button>
                 </div>
             </div>
