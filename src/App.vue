@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiBugCheck, mdiBugOutline, mdiCheckCircleOutline, mdiContentSaveOutline, mdiDebugStepInto, mdiDownloadOutline, mdiListBoxOutline, mdiPlusCircleOutline, mdiUploadOutline } from '@mdi/js';
+import { mdiBugOutline, mdiCheckCircleOutline, mdiContentSaveOutline, mdiDownloadOutline, mdiListBoxOutline, mdiPlusCircleOutline, mdiUploadOutline } from '@mdi/js';
 import { useLocalStorage } from '@vueuse/core';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import ButtonIcon from './components/ButtonIcon.vue';
@@ -14,6 +14,7 @@ const backups$ = useLocalStorage<BackupEntry[]>(BACKUPS_STORAGE_KEY, []);
 
 const newActivityState = reactive({
     showAddForm: false,
+    showSecondaryForm: false,
     title: '',
     startDate: '',
     endDate: ''
@@ -125,7 +126,30 @@ const MAIN_BUTTON_ACTIONS = {
     },
 
     addActivity: () => {
+        if (!newActivityState.showAddForm && !newActivityState.showSecondaryForm) {
+            newActivityState.showAddForm = true;
+            return;
+        }
+
+        if (newActivityState.showAddForm) {
+            newActivityState.showAddForm = false;
+            newActivityState.showSecondaryForm = true;
+            return;
+        }
+
+        newActivityState.showSecondaryForm = false;
         newActivityState.showAddForm = true;
+    },
+    getAddActivityButtonText: () => {
+        if (!newActivityState.showAddForm && !newActivityState.showSecondaryForm) {
+            return 'Add Manual';
+        }
+        if (newActivityState.showAddForm) {
+            return 'Search Event';
+        }
+        if (newActivityState.showSecondaryForm) {
+            return 'Add Manual';
+        }
     }
 };
 
@@ -187,6 +211,7 @@ const addActivitySubmit = () => {
     newActivityState.startDate = "";
     newActivityState.endDate = "";
     newActivityState.showAddForm = false;
+    newActivityState.showSecondaryForm = false;
 };
 
 const updateActivity = (updatedActivity: Activity) => {
@@ -296,15 +321,17 @@ const deleteActivity = (id: string) => {
 
                     <!-- Add Activity -->
                     <ButtonIcon
-                        v-if="!newActivityState.showAddForm"
                         class="border-green-600 text-green-700 bg-green-50"
                         @click="MAIN_BUTTON_ACTIONS.addActivity()"
-                        text="Add"
+                        :text="MAIN_BUTTON_ACTIONS.getAddActivityButtonText()"
                         :icon="mdiPlusCircleOutline">
                     </ButtonIcon>
                 </div>
             </div>
 
+            <!--               -->
+            <!-- MAIN ADD FORM -->
+            <!--               -->
             <div v-if="newActivityState.showAddForm" class="mb-8">
                 <div
                     class="bg-white rounded-lg shadow-md p-6 max-w-md border border-gray-200">
@@ -331,9 +358,27 @@ const deleteActivity = (id: string) => {
                             Create
                         </button>
                         <button
-                            @click="() => newActivityState.showAddForm = false"
+                            @click="() => { newActivityState.showAddForm = false; newActivityState.showSecondaryForm = false; }"
                             class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 font-medium">
                             Cancel
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!--                    -->
+            <!-- SECONDARY ADD FORM -->
+            <!--                    -->
+            <div v-if="newActivityState.showSecondaryForm" class="mb-8">
+                <div class="bg-white rounded-lg shadow-md p-6 max-w-md border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Second Form</h3>
+                    <div></div>
+
+                    <div class="flex gap-3 mt-4">
+                        <button
+                            @click="() => newActivityState.showSecondaryForm = false"
+                            class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 font-medium">
+                            Close
                         </button>
                     </div>
                 </div>
