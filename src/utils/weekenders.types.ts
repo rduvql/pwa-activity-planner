@@ -11,54 +11,53 @@ export namespace Weekenders {
         count: number;
     }
 
-    export enum CountryCode {
-        Ar = "ar",
-        At = "at",
-        Au = "au",
-        Be = "be",
-        Bg = "bg",
-        Br = "br",
-        CA = "ca",
-        Ch = "ch",
-        Cz = "cz",
-        De = "de",
-        Dk = "dk",
-        Ee = "ee",
-        Es = "es",
-        Fi = "fi",
-        Fr = "fr",
-        GB = "gb",
-        Gr = "gr",
-        Hr = "hr",
-        Hu = "hu",
-        IL = "il",
-        Ie = "ie",
-        In = "in",
-        It = "it",
-        Kr = "kr",
-        LV = "lv",
-        Lu = "lu",
-        MX = "mx",
-        Ma = "ma",
-        Me = "me",
-        My = "my",
-        Nl = "nl",
-        No = "no",
-        Nz = "nz",
-        Pf = "pf",
-        Pl = "pl",
-        Pt = "pt",
-        Ro = "ro",
-        SE = "se",
-        Sg = "sg",
-        Si = "si",
-        Sk = "sk",
-        Tn = "tn",
-        Tr = "tr",
-        Ua = "ua",
-        Us = "us",
-        Za = "za",
-    }
+    export type CountryCode =
+        "ar" |
+        "at" |
+        "au" |
+        "be" |
+        "bg" |
+        "br" |
+        "ca" |
+        "ch" |
+        "cz" |
+        "de" |
+        "dk" |
+        "ee" |
+        "es" |
+        "fi" |
+        "fr" |
+        "gb" |
+        "gr" |
+        "hr" |
+        "hu" |
+        "il" |
+        "ie" |
+        "in" |
+        "it" |
+        "kr" |
+        "lv" |
+        "lu" |
+        "mx" |
+        "ma" |
+        "me" |
+        "my" |
+        "nl" |
+        "no" |
+        "nz" |
+        "pf" |
+        "pl" |
+        "pt" |
+        "ro" |
+        "se" |
+        "sg" |
+        "si" |
+        "sk" |
+        "tn" |
+        "tr" |
+        "ua" |
+        "us" |
+        "za";
 
     export interface Event {
         name: string;
@@ -79,21 +78,20 @@ export namespace Weekenders {
         ydb?: Ydb[];
     }
 
-    export enum Dance {
-        Bachata = "bachata",
-        Country = "country",
-        Dirtyfox = "dirtyfox",
-        Discofox = "discofox",
-        Hustle = "hustle",
-        Kizomba = "kizomba",
-        Lindyhop = "lindyhop",
-        Modernjive = "modernjive",
-        Salsa = "salsa",
-        Shag = "shag",
-        Tango = "tango",
-        Wcs = "wcs",
-        Zouk = "zouk",
-    }
+    export type Dance =
+        "bachata" |
+        "country" |
+        "dirtyfox" |
+        "discofox" |
+        "hustle" |
+        "kizomba" |
+        "lindyhop" |
+        "modernjive" |
+        "salsa" |
+        "shag" |
+        "tango" |
+        "wcs" |
+        "zouk";
 
     export interface Facebook {
         going?: number;
@@ -106,27 +104,25 @@ export namespace Weekenders {
         title?: string;
     }
 
-    export enum Kind {
-        Facebook = "facebook",
-        Results = "results",
-        Videos = "videos",
-        Website = "website",
-    }
+    export type Kind =
+        "facebook" |
+        "results" |
+        "videos" |
+        "website";
 
-    export enum Source {
-        Dancecon = "dancecon",
-        Eepro = "eepro",
-        Fb = "fb",
-        Imscoring = "imscoring",
-        Manual = "manual",
-        Scordance = "scordance",
-        Stepright = "stepright",
-        Wdr = "wdr",
-        Westiehub = "westiehub",
-        Wsdc = "wsdc",
-        Ydb = "ydb",
-        Youtube = "youtube",
-    }
+    export type Source =
+        "dancecon" |
+        "eepro" |
+        "fb" |
+        "imscoring" |
+        "manual" |
+        "scordance" |
+        "stepright" |
+        "wdr" |
+        "westiehub" |
+        "wsdc" |
+        "ydb" |
+        "youtube";
 
     export interface Venue {
         address?: string;

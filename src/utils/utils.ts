@@ -19,18 +19,18 @@ export const googleCalendarLink = ({ fromstr, tostr, title }: { fromstr: string,
     let from = new Date(fromstr);
     let to = new Date(tostr);
 
-    let qp = [
+    const qp: [string, string][] = [
         ["action", "TEMPLATE"],
         ["text", title],
         ["dates",
             `${parseDateTimeToRFC5545(from)}/${parseDateTimeToRFC5545(to)}`],
         ["details", "blabla"],
         // ["recur", "RRULE:FREQ=WEEKLY;UNTIL=20210603"],
-        ["ctz=Europe/Paris"]
+        ["ctz", "Europe/Paris"]
     ];
     let url = new URL("https://calendar.google.com/calendar/render");
-    qp.forEach(_qp => {
-        url.searchParams.append(_qp[0], _qp[1]);
+    qp.forEach(([key, value]) => {
+        url.searchParams.append(key, value);
     });
     return url.toString();
 };

@@ -53,7 +53,7 @@ const backupsList = computed(() => {
     return backups$.value.toSorted((a, b) => b.timestamp - a.timestamp);
 });
 
-watch(() => newActivityState.startDate, (newDate) => {
+watch(() => newActivityState.startDate, () => {
     if (newActivityState.endDate === "") {
         newActivityState.endDate = newActivityState.startDate;
     }
@@ -202,7 +202,7 @@ const normalizeDateInput = (dateValue: Date | string): string => {
     if (Number.isNaN(parsedDate.getTime())) {
         return "";
     }
-    return parsedDate.toISOString().split('T')[0];
+    return parsedDate.toISOString().slice(0, 10);
 };
 
 const onWeekenderEventSelected = (event: Weekenders.Event) => {
@@ -259,7 +259,7 @@ const deleteActivity = (id: string) => {
 
 <template>
     <div v-if="displayedDebugInfo"
-        class="fixed inset-0 bg-white bg-opacity-95 flex items-center justify-center p-4 z-50 overflow-hidden"
+        class="fixed inset-0 bg-white/95 flex items-center justify-center p-4 z-50 overflow-hidden"
         @click="displayedDebugInfo = false">
 
         <div class="overflow-y-auto max-h-screen w-full max-w-4xl">
@@ -269,7 +269,7 @@ const deleteActivity = (id: string) => {
 
     <!-- backup viewer "modal" -->
     <div v-if="displayedBackupList"
-        class="fixed inset-0 bg-black bg-opacity-95 flex items-center justify-center p-4 z-50"
+        class="fixed inset-0 bg-black/95 flex items-center justify-center p-4 z-50"
         @click="displayedBackupList = false">
 
         <!-- display the backups -->
@@ -301,7 +301,7 @@ const deleteActivity = (id: string) => {
         </div>
     </div>
 
-    <div class="min-h-screen bg-gradient-to-br from-indigo-50 to-blue-50">
+    <div class="min-h-screen bg-linear-to-br from-indigo-50 to-blue-50">
 
         <div class="container mx-auto px-4 py-8 max-w-7xl">
             <header class="mb-8">
@@ -372,15 +372,15 @@ const deleteActivity = (id: string) => {
                         v-model="newActivityState.title"
                         type="text"
                         placeholder="Activity title"
-                        class="w-full px-4 py-2 border border-gray-300 rounded-md mb-3 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        class="w-full px-4 py-2 border border-gray-300 rounded-md mb-3 focus:outline-hidden focus:ring-2 focus:ring-indigo-500" />
                     <input
                         v-model="newActivityState.startDate"
                         type="date"
-                        class="w-full px-4 py-2 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        class="w-full px-4 py-2 border border-gray-300 rounded-md mb-4 focus:outline-hidden focus:ring-2 focus:ring-indigo-500" />
                     <input
                         v-model="newActivityState.endDate"
                         type="date"
-                        class="w-full px-4 py-2 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        class="w-full px-4 py-2 border border-gray-300 rounded-md mb-4 focus:outline-hidden focus:ring-2 focus:ring-indigo-500" />
 
                     <div v-if="newActivityState.links.length > 0"
                         class="mb-4 p-3 rounded-md bg-blue-50 border border-blue-200">

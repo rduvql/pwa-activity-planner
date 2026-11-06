@@ -4,7 +4,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
     server: {
-        host: "0.0.0.0"
+        host: "0.0.0.0",
+        open: true,
     },
     base: "/planner/",
     publicDir: "public",
@@ -12,7 +13,11 @@ export default defineConfig({
         vue(),
         VitePWA({
             registerType: 'autoUpdate',
-            includeAssets: ['schedule.ico'],
+            includeAssets: ['schedule.ico', 'schedule.png'],
+            workbox: {
+                navigateFallback: '/planner/index.html',
+                navigateFallbackAllowlist: [/^\/planner\/(?:index\.html)?(?:\?.*)?$/],
+            },
             manifest: {
                 name: 'Activity Planner',
                 short_name: 'Planner',

@@ -69,7 +69,7 @@ const onSelect = (item: DropdownItem) => {
             v-model="query$"
             type="text"
             :placeholder="placeholder"
-            class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
             @focus="onFocus" />
 
         <div v-if="loading" class="text-sm text-gray-600 mt-2">

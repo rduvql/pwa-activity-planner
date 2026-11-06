@@ -80,29 +80,14 @@ const formatWeekenderEventLabel = (item: unknown): string => {
     const event = item as Weekenders.Event;
     const sunday = Number.isNaN(new Date(event.sunday).getTime())
         ? ''
-        : new Date(event.sunday).toISOString().split('T')[0];
+        : new Date(event.sunday).toISOString().slice(0, 10);
     return `[${event.country_code}] ${sunday} ${event.name}`.trim();
 };
 
 const getWeekenderEventDate = (event: Weekenders.Event): string => {
     return Number.isNaN(new Date(event.sunday).getTime())
         ? ''
-        : new Date(event.sunday).toISOString().split('T')[0];
-};
-
-const defaultSearchWeekenderEvents = (query: string, events: Weekenders.Event[]): Weekenders.Event[] => {
-    const normalized = query.trim().toLowerCase();
-    if (!normalized) {
-        return events;
-    }
-
-    return events.filter((event) => {
-        const sunday = getWeekenderEventDate(event);
-        const dances = event.dances.join(' ');
-        return `${event.name} ${event.country_code} ${sunday} ${dances}`
-            .toLowerCase()
-            .includes(normalized);
-    });
+        : new Date(event.sunday).toISOString().slice(0, 10);
 };
 
 const advancedSearchWeekenderEvents = (query: string, events: Weekenders.Event[]): Weekenders.Event[] => {

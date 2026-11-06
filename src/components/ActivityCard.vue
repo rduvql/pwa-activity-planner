@@ -9,7 +9,7 @@ import { googleCalendarLink, safeParseUrl } from '../utils/utils';
 const COLORS_CLASS_MAPPING = {
     "white": {
         bg: 'bg-white',
-        btn: 'bg-white-300'
+        btn: 'bg-white'
     },
     'blue': {
         bg: 'bg-blue-100',
@@ -77,7 +77,7 @@ const colorIndex = ref<keyof typeof COLORS_CLASS_MAPPING>(props.activity.color a
 const cycleColor = () => {
     const colorKeys = Object.keys(COLORS_CLASS_MAPPING) as (keyof typeof COLORS_CLASS_MAPPING)[];
     const currentIndex = colorKeys.indexOf(colorIndex.value);
-    colorIndex.value = colorKeys[((currentIndex + 1) % colorKeys.length)];
+    colorIndex.value = colorKeys[(currentIndex + 1) % colorKeys.length] ?? 'white';
     emit('update', {
         ...props.activity,
         color: colorIndex.value
@@ -268,10 +268,6 @@ const isDraft = (): boolean => {
     return props.activity.title.includes("wip") || props.activity.title.includes("draft");
 };
 
-const isValidated = (): boolean => {
-    return props.activity.title.includes("OK");
-};
-
 const areAllTasksDone = (): boolean => {
     return props.activity.tasks.every(task => task.completed);
 };
@@ -324,7 +320,7 @@ const daysFromNow = (date: number | string | Date): string => {
                 <div class="flex items-center gap-2 mb-2">
                     <button
                         @click="cycleColor"
-                        :class="['w-8 h-8 rounded border border-gray-300', COLORS_CLASS_MAPPING[colorIndex].btn]"
+                        :class="['w-8 h-8 rounded-sm border border-gray-300', COLORS_CLASS_MAPPING[colorIndex].btn]"
                         title="Cycle color">
                     </button>
 
@@ -354,7 +350,7 @@ const daysFromNow = (date: number | string | Date): string => {
         <!-- DATE -->
         <div class="flex items-center gap-2 text-md mb-4">
             <svg v-if="getConflictingActivities(props.activity).length > 0"
-                class="w-[1.5em] h-[1.5em] flex-shrink-0" viewBox="0 0 24 24">
+                class="w-[1.5em] h-[1.5em] shrink-0" viewBox="0 0 24 24">
                 <path :d="mdiAlert" />
             </svg>
 
@@ -371,17 +367,17 @@ const daysFromNow = (date: number | string | Date): string => {
             <input
                 v-model="state$.editTitle"
                 type="text"
-                class="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                class="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
                 placeholder="Activity title"
                 @keypress.enter="saveEdit" />
             <input
                 v-model="state$.editStartDate"
                 type="date"
-                class="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                class="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 focus:outline-hidden focus:ring-2 focus:ring-indigo-500" />
             <input
                 v-model="state$.editEndDate"
                 type="date"
-                class="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                class="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 focus:outline-hidden focus:ring-2 focus:ring-indigo-500" />
 
             <div class="flex gap-2">
                 <button
@@ -409,7 +405,7 @@ const daysFromNow = (date: number | string | Date): string => {
                 <div v-for="task in props.activity.tasks"
                     :key="task.id"
                     :class="[
-                        'flex items-center gap-2 p-1 rounded transition-colors duration-200',
+                        'flex items-center gap-2 p-1 rounded-sm transition-colors duration-200',
                         taskToDelete === task.id ? 'bg-red-900/30 border border-red-500/50' : ''
                     ]">
 
@@ -417,15 +413,15 @@ const daysFromNow = (date: number | string | Date): string => {
                         class="text-green-600 text-sm font-medium"
                         @click="toggleTaskCheckbox(task.id, $event as any)">
                         <svg v-if="task.completed && confirmUncheckId !== task.id"
-                            class="w-[1.5em] h-[1.5em] flex-shrink-0" viewBox="0 0 24 24">
+                            class="w-[1.5em] h-[1.5em] shrink-0" viewBox="0 0 24 24">
                             <path :d="mdiCheckOutline" />
                         </svg>
                         <svg v-if="!task.completed"
-                            class="w-[1.5em] h-[1.5em] flex-shrink-0" viewBox="0 0 24 24">
+                            class="w-[1.5em] h-[1.5em] shrink-0" viewBox="0 0 24 24">
                             <path :d="mdiCircleOutline" />
                         </svg>
                         <svg v-if="task.completed && confirmUncheckId === task.id"
-                            class="w-[1.5em] h-[1.5em] flex-shrink-0" viewBox="0 0 24 24">
+                            class="w-[1.5em] h-[1.5em] shrink-0" viewBox="0 0 24 24">
                             <path :d="mdiHelpCircleOutline" />
                         </svg>
                     </span>
@@ -443,7 +439,7 @@ const daysFromNow = (date: number | string | Date): string => {
                     <button
                         @click="handleDeleteTask(task.id, $event)"
                         :class="[
-                            'rounded transition-all duration-200',
+                            'rounded-sm transition-all duration-200',
                             taskToDelete === task.id
                                 ? 'text-red-400 hover:text-red-300 opacity-100'
                                 : 'text-black-500 hover:text-black-400 '
@@ -473,7 +469,7 @@ const daysFromNow = (date: number | string | Date): string => {
                     v-for="link in props.activity.links"
                     :key="link.id"
                     :class="[
-                        'flex items-center gap-2 p-1 rounded transition-colors duration-200',
+                        'flex items-center gap-2 p-1 rounded-sm transition-colors duration-200',
                         taskToDelete === link.id ? 'bg-red-900/30 border border-red-500/50' : ''
                     ]">
 
@@ -488,7 +484,7 @@ const daysFromNow = (date: number | string | Date): string => {
                     <button
                         @click="handleDeleteLink(link.id, $event)"
                         :class="[
-                            'rounded transition-all duration-200',
+                            'rounded-sm transition-all duration-200',
                             taskToDelete === link.id
                                 ? 'text-red-400 hover:text-red-300 opacity-100'
                                 : 'text-black-500 hover:text-black-400 '
@@ -525,7 +521,7 @@ const daysFromNow = (date: number | string | Date): string => {
             </div>
 
             <!-- image viewer "modal" -->
-            <div v-if="imageZoom" class="fixed inset-0 bg-black bg-opacity-95 flex items-center justify-center p-4 z-50"
+            <div v-if="imageZoom" class="fixed inset-0 bg-black/95 flex items-center justify-center p-4 z-50"
                 @click="imageZoom = undefined">
 
                 <img
@@ -541,7 +537,7 @@ const daysFromNow = (date: number | string | Date): string => {
                     @keyup.enter="addTaskOrLink"
                     type="text"
                     placeholder="Add task or link"
-                    class="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    class="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-hidden focus:ring-2 focus:ring-indigo-500" />
 
                 <button
                     @click="addTaskOrLink"

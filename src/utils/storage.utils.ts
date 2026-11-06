@@ -1,5 +1,3 @@
-import type { Activity } from '../types';
-
 export const ACTIVITIES_STORAGE_KEY = 'activities_storage_key';
 export const BACKUPS_STORAGE_KEY = 'backups_storage_key';
 
