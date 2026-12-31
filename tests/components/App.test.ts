@@ -96,10 +96,44 @@ describe('App', () => {
             await userEvent.click(view.getByRole('button', { name: /Leave backup view/ }));
             expect(readActivities().map(item => item.id)).toHaveLength(2);
             expect(readActivities()[1]?.id).not.toBe(event.id);
+            await view.findByRole('button', { name: 'Add Manual' });
             await userEvent.click(view.getByRole('button', { name: 'Backups' }));
             const row = view.getByRole('button', { name: 'Preview' }).closest('li')!;
             await userEvent.click(within(row).getByRole('button', { name: 'Delete' }));
             expect(readBackups()).toEqual([]);
+            history.back();
+            await vi.waitFor(() => expect(view.queryByRole('heading', { name: 'Backups (0)' })).toBeNull());
+        });
+
+        test.each(['list', 'preview', 'list over preview'])('returns to the planner when going back from the backup %s', async (screen) => {
+            seedActivities(activity({ title: 'Current event' }));
+            const backups: BackupEntry[] = [{
+                timestamp: 1,
+                name: 'Earlier backup',
+                activities: [activity({ title: 'Earlier event' })],
+            }];
+            localStorage.setItem(BACKUPS_STORAGE_KEY, JSON.stringify(backups));
+            const view = render(App);
+            await ready(view.container);
+            await userEvent.click(view.getByRole('button', { name: 'Add Manual' }));
+            await userEvent.fill(view.getByPlaceholderText('Activity title'), 'Unfinished draft');
+
+            await userEvent.click(view.getByRole('button', { name: 'Backups' }));
+            if (screen !== 'list') {
+                await userEvent.click(view.getByRole('button', { name: 'Preview' }));
+                expect(view.getByRole('heading', { name: 'Earlier event' }).isConnected).toBe(true);
+                if (screen === 'list over preview') {
+                    await userEvent.click(view.getByRole('button', { name: 'Backups' }));
+                }
+            }
+
+            history.back();
+            await vi.waitFor(() => {
+                expect(view.queryByRole('heading', { name: 'Backups (1)' })).toBeNull();
+                expect(view.queryByRole('heading', { name: 'Earlier event' })).toBeNull();
+                expect(view.getByRole('heading', { name: 'Current event' }).isConnected).toBe(true);
+                expect((view.getByPlaceholderText('Activity title') as HTMLInputElement).value).toBe('Unfinished draft');
+            });
         });
     });
 

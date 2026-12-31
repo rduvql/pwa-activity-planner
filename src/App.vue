@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { mdiBugOutline, mdiCheckCircleOutline, mdiContentSaveOutline, mdiDownloadOutline, mdiListBoxOutline, mdiPlusCircleOutline, mdiUploadOutline } from '@mdi/js';
-import { useLocalStorage } from '@vueuse/core';
+import { useEventListener, useLocalStorage } from '@vueuse/core';
 import { computed, onMounted, reactive, readonly, ref, toRef, watch, type UnwrapNestedRefs } from 'vue';
 import ButtonIcon from './components/ButtonIcon.vue';
 import EventSearchForm from './components/EventSearchForm.vue';
@@ -294,6 +294,11 @@ function usePlanner() {
 
 type Planner = UnwrapNestedRefs<ReturnType<typeof usePlanner>>;
 
+type BackupView = {
+    listOpen: boolean;
+    previewTimestamp?: number;
+};
+
 function useBackup(_planner: Planner) {
     const _backups$ = useLocalStorage<BackupEntry[]>(BACKUPS_STORAGE_KEY, []);
     const _readStoredBackups = () => localStorage.getItem(BACKUPS_STORAGE_KEY);
@@ -310,15 +315,38 @@ function useBackup(_planner: Planner) {
     const _backupMode = computed(() => _previewBackup.value !== null);
     const _previewActivities = computed(() => _previewBackup.value?.activities ?? null);
 
-    const _showBackupList = () => { _displayedBackupList.value = true; };
-    const _hideBackupList = () => { _displayedBackupList.value = false; };
     const _previewBackupName = computed(() => _previewBackup.value?.name ?? null);
 
-    const _leaveBackupView = () => {
-        _previewBackup.value = null;
+    const _applyBackupView = (view: BackupView | null) => {
+        const backup = _backups$.value.find(b => b.timestamp === view?.previewTimestamp);
+        _displayedBackupList.value = view !== null && (view.listOpen || !backup);
+        if (backup?.timestamp === _previewBackup.value?.timestamp) return;
+
+        _previewBackup.value = backup ? JSON.parse(JSON.stringify(backup)) : null;
         _planner.refreshActivityView();
         _planner.setStatusMessage('');
     };
+
+    const _syncBackupViewFromHistory = () => _applyBackupView(history.state?.plannerBackupView ?? null);
+    useEventListener('popstate', _syncBackupViewFromHistory);
+
+    const _setBackupView = (view: BackupView) => {
+        const currentState = history.state;
+        if (!view.listOpen && view.previewTimestamp === undefined) {
+            if (currentState?.plannerBackupView) history.back();
+            return;
+        }
+
+        // The list and preview share one entry so Back always returns to the planner.
+        const state = { ...currentState, plannerBackupView: view };
+        if (currentState?.plannerBackupView) history.replaceState(state, '');
+        else history.pushState(state, '');
+        _applyBackupView(view);
+    };
+
+    const _showBackupList = () => _setBackupView({ listOpen: true, previewTimestamp: _previewBackup.value?.timestamp });
+    const _hideBackupList = () => _setBackupView({ listOpen: false, previewTimestamp: _previewBackup.value?.timestamp });
+    const _leaveBackupView = () => _setBackupView({ listOpen: _displayedBackupList.value });
 
     const _saveBackup = (reason = ''): boolean => {
         try {
@@ -362,13 +390,10 @@ function useBackup(_planner: Planner) {
     };
 
     const _previewBackupEntry = (key: number) => {
-        const backup = _backups$.value.find(b => b.timestamp === key);
-        if (!backup) return;
-        _previewBackup.value = JSON.parse(JSON.stringify(backup));
-        _planner.refreshActivityView();
+        if (!_backups$.value.some(b => b.timestamp === key)) return;
+        _setBackupView({ listOpen: false, previewTimestamp: key });
         _planner.setStatusMessage('');
         _planner.setErrorMessage('');
-        _displayedBackupList.value = false;
     };
 
     const _removeBackupEntry = (key: number) => {
@@ -394,6 +419,7 @@ function useBackup(_planner: Planner) {
         saveBackup: _saveBackup,
         backupMode: _backupMode,
         previewActivities: _previewActivities,
+        syncBackupViewFromHistory: _syncBackupViewFromHistory,
         displayedBackupList: readonly(_displayedBackupList),
         backupIcon: readonly(_backupIcon),
         previewBackupName: _previewBackupName,
@@ -546,6 +572,7 @@ const indexedDbSize$ = ref('Calculating…');
 const { getStorageSizeMB } = useImageStorage();
 
 onMounted(async () => {
+    backup.syncBackupViewFromHistory();
     await planner.__migrate_to_indexeddb_images();
     try {
         indexedDbSize$.value = `~ ${await getStorageSizeMB()} MB`;
