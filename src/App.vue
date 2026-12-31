@@ -36,13 +36,60 @@ const displayedDebugInfo = ref<boolean>(false);
 const displayedBackupList = ref<boolean>(false);
 const backupIcon = ref(mdiContentSaveOutline);
 
+const previewBackup = ref<BackupEntry | null>(null);
+const backupMode = computed(() => previewBackup.value !== null);
+const displayedActivities = computed(() => previewBackup.value?.activities ?? activities$.value);
+const viewRevision = ref(0);
+const statusMessage = ref('');
+const errorMessage = ref('');
+
+const leaveBackupView = () => {
+    previewBackup.value = null;
+    viewRevision.value++;
+    statusMessage.value = '';
+};
+
+const saveBackup = (reason = ''): boolean => {
+    try {
+        const entry: BackupEntry = {
+            timestamp: Math.max(Date.now(), ...backups$.value.map(b => b.timestamp + 1)),
+            name: `${formatDate(new Date())} [${activities$.value.length}]${reason ? ` — ${reason}` : ''}`,
+            activities: JSON.parse(JSON.stringify(activities$.value)),
+        };
+        const next = [...backups$.value, entry];
+        // Persist first: a quota error must never allow the deletion to continue.
+        localStorage.setItem(BACKUPS_STORAGE_KEY, JSON.stringify(next));
+        backups$.value = next;
+        errorMessage.value = '';
+        return true;
+    } catch {
+        errorMessage.value = 'Could not save backup. Your events have been kept. Free up storage and try again.';
+        return false;
+    }
+};
+
+const restoreActivity = (activity: Activity) => {
+    if (!backupMode.value) return;
+    try {
+        const restored: Activity = JSON.parse(JSON.stringify(activity));
+        restored.id = crypto.randomUUID();
+        const next = [...activities$.value, restored];
+        localStorage.setItem(ACTIVITIES_STORAGE_KEY, JSON.stringify(next));
+        activities$.value = next;
+        errorMessage.value = '';
+        statusMessage.value = `Restored “${activity.title}” to current events.`;
+    } catch {
+        errorMessage.value = 'Could not restore event. Free up storage and try again.';
+    }
+};
+
 const monthList = computed(() => {
-    if (activities$.value.length === 0) {
+    if (displayedActivities.value.length === 0) {
         // Show current month if no activities
         return [new Date()];
     }
 
-    const dates = activities$.value.map(a => new Date(a.dateStart));
+    const dates = displayedActivities.value.map(a => new Date(a.dateStart));
     const minDate = new Date(Math.min(...dates.map(d => d.getTime())));
     const maxDate = new Date(Math.max(...dates.map(d => d.getTime())));
 
@@ -92,13 +139,8 @@ onMounted(() => {
 const MAIN_BUTTON_ACTIONS = {
 
     createBackupEntry: () => {
+        if (backupMode.value || !saveBackup()) return;
         backupIcon.value = mdiCheckCircleOutline;
-
-        backups$.value.push({
-            timestamp: Date.now(),
-            name: `${formatDate(new Date())} [${activities$.value.length}]`,
-            activities: JSON.parse(JSON.stringify(activities$.value))
-        });
 
         setTimeout(() => {
             backupIcon.value = mdiContentSaveOutline;
@@ -115,7 +157,9 @@ const MAIN_BUTTON_ACTIONS = {
     },
 
     importJSON: (event: Event) => {
+        if (backupMode.value) return;
         const save = (jsonData: string) => {
+            if (backupMode.value) return;
             try {
                 const importedActivities: Activity[] = JSON.parse(jsonData);
                 activities$.value = importedActivities;
@@ -138,6 +182,7 @@ const MAIN_BUTTON_ACTIONS = {
     },
 
     addActivity: () => {
+        if (backupMode.value) return;
         if (!newActivityState.showAddForm && !newActivityState.showSecondaryForm) {
             newActivityState.showAddForm = true;
             return;
@@ -168,12 +213,18 @@ const MAIN_BUTTON_ACTIONS = {
 
 const BACKUP_LIST_ACTIONS = {
 
-    restoreBackupEntry: (key: number) => {
-        activities$.value = backups$.value.find(b => b.timestamp === key)?.activities || [];
+    previewBackupEntry: (key: number) => {
+        const backup = backups$.value.find(b => b.timestamp === key);
+        if (!backup) return;
+        previewBackup.value = JSON.parse(JSON.stringify(backup));
+        viewRevision.value++;
+        statusMessage.value = '';
+        errorMessage.value = '';
         displayedBackupList.value = false;
     },
 
     removeBackupEntry: (key: number) => {
+        if (previewBackup.value?.timestamp === key) leaveBackupView();
         backups$.value = backups$.value.filter(b => b.timestamp !== key);
     },
 };
@@ -183,7 +234,7 @@ const BACKUP_LIST_ACTIONS = {
 //
 
 const getActivitiesListForMonth = (month: Date): Activity[] => {
-    return activities$.value
+    return displayedActivities.value
         .filter(activity => isSameMonth(new Date(activity.dateStart), month))
         .sort((a, b) => new Date(a.dateStart).getTime() - new Date(b.dateStart).getTime());
 };
@@ -227,6 +278,7 @@ const cancelAddActivity = () => {
 };
 
 const addActivitySubmit = () => {
+    if (backupMode.value) return;
     if (!newActivityState.title.trim() || !newActivityState.startDate) return;
 
     const newActivity: Activity = {
@@ -246,6 +298,7 @@ const addActivitySubmit = () => {
 };
 
 const updateActivity = (updatedActivity: Activity) => {
+    if (backupMode.value) return;
     const index = activities$.value.findIndex(a => a.id === updatedActivity.id);
     if (index !== -1) {
         activities$.value[index] = updatedActivity;
@@ -253,6 +306,9 @@ const updateActivity = (updatedActivity: Activity) => {
 };
 
 const deleteActivity = (id: string) => {
+    if (backupMode.value) return;
+    const activity = activities$.value.find(a => a.id === id);
+    if (!activity || !saveBackup(`Before deleting “${activity.title}”`)) return;
     activities$.value = activities$.value.filter(a => a.id !== id);
 };
 </script>
@@ -280,15 +336,15 @@ const deleteActivity = (id: string) => {
 
             <ul class="space-y-2 max-h-96 overflow-y-auto">
                 <li v-for="backupKey in backupsList" :key="backupKey.timestamp"
-                    class="bg-gray-800 text-white p-4 rounded-lg flex justify-between items-center gap-4">
+                    class="bg-gray-800 text-white p-4 rounded-lg flex flex-wrap justify-between items-center gap-4">
                     <span class="">
                         {{ backupKey.name }}
                     </span>
 
                     <button
-                        @click.stop="() => BACKUP_LIST_ACTIONS.restoreBackupEntry(backupKey.timestamp)"
+                        @click.stop="() => BACKUP_LIST_ACTIONS.previewBackupEntry(backupKey.timestamp)"
                         class="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 font-medium">
-                        Restore
+                        Preview
                     </button>
 
                     <button
@@ -301,16 +357,29 @@ const deleteActivity = (id: string) => {
         </div>
     </div>
 
-    <div class="min-h-screen bg-linear-to-br from-indigo-50 to-blue-50">
+    <div :class="['min-h-screen', backupMode ? 'bg-gray-200' : 'bg-linear-to-br from-indigo-50 to-blue-50']">
 
         <div class="container mx-auto px-4 py-8 max-w-7xl">
             <header class="mb-8">
-                <h1 class="text-4xl font-bold text-gray-800 mb-2"> Event Planner ({{ activities$.length }}) </h1>
+                <h1 class="text-4xl font-bold text-gray-800 mb-2"> Event Planner ({{ displayedActivities.length }})
+                </h1>
                 <p class="text-gray-600">localStorage size ~ {{ getLocalStorageSizeMB() }} MB</p>
             </header>
 
+            <div v-if="previewBackup"
+                class="mb-6 p-4 bg-gray-100 border border-gray-400 rounded-lg flex flex-wrap items-center justify-between gap-4">
+                <p class="font-semibold text-gray-800">Backup preview: {{ previewBackup.name }}</p>
+                <button @click="leaveBackupView" class="px-4 py-2 bg-gray-700 text-white rounded-md">Leave backup
+                    view</button>
+                <button @click="MAIN_BUTTON_ACTIONS.displayBackupList()"
+                    class="px-4 py-2 border border-gray-500 rounded-md">Backups</button>
+            </div>
+            <p v-if="statusMessage" role="status" class="mb-4 text-green-800">{{ statusMessage }}</p>
+            <p v-if="errorMessage" role="alert" class="mb-4 text-red-700">{{ errorMessage }}</p>
+
             <!-- Action Menu -->
-            <div class="mb-8 p-4 bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+            <div v-if="!backupMode"
+                class="mb-8 p-4 bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
                 <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <!-- Backup Actions -->
                     <ButtonIcon
@@ -363,7 +432,7 @@ const deleteActivity = (id: string) => {
             <!--               -->
             <!-- MAIN ADD FORM -->
             <!--               -->
-            <div v-if="newActivityState.showAddForm" class="mb-8">
+            <div v-if="!backupMode && newActivityState.showAddForm" class="mb-8">
                 <div
                     class="bg-white rounded-lg shadow-md p-6 max-w-md border border-gray-200">
                     <h3 class="text-lg font-semibold text-gray-800 mb-4">New Activity</h3>
@@ -412,7 +481,7 @@ const deleteActivity = (id: string) => {
             <!-- SECONDARY ADD FORM -->
             <!--                    -->
             <EventSearchForm
-                v-if="newActivityState.showSecondaryForm"
+                v-if="!backupMode && newActivityState.showSecondaryForm"
                 class="mb-8"
                 @close="() => newActivityState.showSecondaryForm = false"
                 @select="onWeekenderEventSelected" />
@@ -420,8 +489,11 @@ const deleteActivity = (id: string) => {
             <div class="space-y-8">
                 <MonthView
                     v-for="month in monthList"
-                    :key="month.toISOString()"
+                    :key="`${viewRevision}-${month.toISOString()}`"
                     :month="month"
+                    :backup-mode="backupMode"
+                    :all-activities="displayedActivities"
+                    @restore-activity="restoreActivity"
                     :activities="getActivitiesListForMonth(month)"
                     @update-activity="updateActivity"
                     @delete-activity="deleteActivity" />

@@ -3,7 +3,6 @@ import { mdiAlert, mdiCheckOutline, mdiCircleOutline, mdiHelpCircleOutline } fro
 import { onMounted, onUnmounted, reactive, ref } from 'vue';
 import type { Activity, ActivityLinkItem, ActivityTaskItem } from '../types';
 import { formatDate } from '../utils/dateUtils';
-import { ACTIVITIES_STORAGE_KEY } from '../utils/storage.utils';
 import { googleCalendarLink, safeParseUrl } from '../utils/utils';
 
 const COLORS_CLASS_MAPPING = {
@@ -35,11 +34,14 @@ const COLORS_CLASS_MAPPING = {
 
 const props = defineProps<{
     activity: Activity;
+    allActivities: Activity[];
+    backupMode: boolean;
 }>();
 
 const emit = defineEmits<{
     update: [activity: Activity];
     delete: [id: string];
+    restore: [activity: Activity];
 }>();
 
 const state$ = reactive({
@@ -75,6 +77,7 @@ onUnmounted(() => {
 const colorIndex = ref<keyof typeof COLORS_CLASS_MAPPING>(props.activity.color as any || "white");
 
 const cycleColor = () => {
+    if (props.backupMode) return;
     const colorKeys = Object.keys(COLORS_CLASS_MAPPING) as (keyof typeof COLORS_CLASS_MAPPING)[];
     const currentIndex = colorKeys.indexOf(colorIndex.value);
     colorIndex.value = colorKeys[(currentIndex + 1) % colorKeys.length] ?? 'white';
@@ -85,6 +88,7 @@ const cycleColor = () => {
 };
 
 const handleImageUpload = (event: Event) => {
+    if (props.backupMode) return;
     const target = event.target as HTMLInputElement;
     const file = target.files?.[0];
 
@@ -98,6 +102,7 @@ const handleImageUpload = (event: Event) => {
 
     const reader = new FileReader();
     reader.onload = (e) => {
+        if (props.backupMode) return;
         const base64 = e.target?.result as string;
         imagePreview.value = [...imagePreview.value, base64];
 
@@ -110,6 +115,7 @@ const handleImageUpload = (event: Event) => {
 };
 
 const addTaskOrLink = () => {
+    if (props.backupMode) return;
     if (state$.newEntry.trim() === "") return;
 
     const isLink = state$.newEntry.startsWith("http");
@@ -143,6 +149,7 @@ const addTaskOrLink = () => {
 
 
 const toggleTaskCheckbox = (taskId: string, event: MouseEvent | TouchEvent) => {
+    if (props.backupMode) return;
     console.log("toggleTaskCheckbox");
     event.stopPropagation();
 
@@ -171,6 +178,7 @@ const toggleTaskCheckbox = (taskId: string, event: MouseEvent | TouchEvent) => {
 };
 
 const handleDeleteActivity = (event: MouseEvent) => {
+    if (props.backupMode) return;
     console.log("handleDeleteActivity");
     event.stopPropagation();
 
@@ -183,6 +191,7 @@ const handleDeleteActivity = (event: MouseEvent) => {
 };
 
 const handleDeleteTask = (id: string, event: MouseEvent) => {
+    if (props.backupMode) return;
     console.log("handleDeleteTask");
     event.stopPropagation();
 
@@ -198,6 +207,7 @@ const handleDeleteTask = (id: string, event: MouseEvent) => {
 };
 
 const handleDeleteLink = (id: string, event: MouseEvent) => {
+    if (props.backupMode) return;
     console.log("handleDeleteLink");
     event.stopPropagation();
 
@@ -213,6 +223,7 @@ const handleDeleteLink = (id: string, event: MouseEvent) => {
 };
 
 const handleDeleteImage = (index: number, event: MouseEvent) => {
+    if (props.backupMode) return;
     console.log("handleDeleteImage");
     event.stopPropagation();
 
@@ -234,6 +245,7 @@ const handleDeleteImage = (index: number, event: MouseEvent) => {
 };
 
 const saveEdit = () => {
+    if (props.backupMode) return;
     if (!state$.editTitle.trim()) return;
 
     emit('update', {
@@ -291,7 +303,7 @@ const getConflictingActivities = (activity: Activity): Activity[] => {
     const startDate = new Date(activity.dateStart);
     const endDate = new Date(activity.dateEnd);
 
-    return (JSON.parse(localStorage.getItem(ACTIVITIES_STORAGE_KEY) || '[]') as Activity[]).filter(a => {
+    return props.allActivities.filter(a => {
         if (a.id === activity.id) return false; // skip self
 
         const aStart = new Date(a.dateStart);
@@ -312,13 +324,14 @@ const daysFromNow = (date: number | string | Date): string => {
 </script>
 
 <template>
-    <div :class="['rounded-lg shadow-md p-4 border border-gray-200 w-full', COLORS_CLASS_MAPPING[colorIndex].bg]">
+    <div
+        :class="['rounded-lg shadow-md p-4 border border-gray-200 w-full', backupMode ? 'bg-gray-50' : COLORS_CLASS_MAPPING[colorIndex].bg]">
 
         <div v-if="!state$.isEditing" class="flex items-start justify-between mb-2">
 
             <div class="flex-1">
                 <div class="flex items-center gap-2 mb-2">
-                    <button
+                    <button v-if="!backupMode"
                         @click="cycleColor"
                         :class="['w-8 h-8 rounded-sm border border-gray-300', COLORS_CLASS_MAPPING[colorIndex].btn]"
                         title="Cycle color">
@@ -332,7 +345,9 @@ const daysFromNow = (date: number | string | Date): string => {
             </div>
 
             <!-- BUTTONS -->
-            <div class="flex gap-8">
+            <button v-if="backupMode" @click="emit('restore', activity)"
+                class="text-green-700 hover:text-green-800 font-medium">Restore</button>
+            <div v-else class="flex gap-8">
                 <button data-delete-task
                     @click="state$.isEditing = true"
                     class="text-blue-600 hover:text-blue-700 text-md font-medium">
@@ -363,7 +378,7 @@ const daysFromNow = (date: number | string | Date): string => {
             <span> [In {{ daysFromNow(props.activity.dateStart) }} days] </span>
         </div>
 
-        <div v-if="state$.isEditing" class="mb-3">
+        <div v-if="!backupMode && state$.isEditing" class="mb-3">
             <input
                 v-model="state$.editTitle"
                 type="text"
@@ -436,7 +451,7 @@ const daysFromNow = (date: number | string | Date): string => {
                     </label>
 
                     <!-- DELETE button -->
-                    <button
+                    <button v-if="!backupMode"
                         @click="handleDeleteTask(task.id, $event)"
                         :class="[
                             'rounded-sm transition-all duration-200',
@@ -481,7 +496,7 @@ const daysFromNow = (date: number | string | Date): string => {
                     </span>
 
                     <!-- DELETE button -->
-                    <button
+                    <button v-if="!backupMode"
                         @click="handleDeleteLink(link.id, $event)"
                         :class="[
                             'rounded-sm transition-all duration-200',
@@ -511,7 +526,7 @@ const daysFromNow = (date: number | string | Date): string => {
                         class="h-14 w-14 object-cover rounded-md mb-4"
                         @click="imageZoom = imgg" />
 
-                    <button
+                    <button v-if="!backupMode"
                         data-delete-image
                         @click="handleDeleteImage(idx, $event)"
                         class="top-2 right-2 bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-md text-sm  group-hover:opacity-100 transition">
@@ -531,7 +546,7 @@ const daysFromNow = (date: number | string | Date): string => {
             </div>
 
             <!-- BUTTON add -->
-            <div class="flex gap-2 mt-4">
+            <div v-if="!backupMode" class="flex gap-2 mt-4">
                 <input
                     v-model="state$.newEntry"
                     @keyup.enter="addTaskOrLink"
