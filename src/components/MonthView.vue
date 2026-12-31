@@ -12,6 +12,7 @@ defineProps<{
 
 const emit = defineEmits<{
     updateActivity: [activity: Activity]
+    uploadImage: [id: string, file: File]
     deleteActivity: [id: string]
     restoreActivity: [activity: Activity]
 }>()
@@ -37,6 +38,7 @@ const emit = defineEmits<{
                 :all-activities="allActivities"
                 @restore="emit('restoreActivity', $event)"
                 @update="emit('updateActivity', $event)"
+                @upload-image="(id, file) => emit('uploadImage', id, file)"
                 @delete="emit('deleteActivity', $event)" />
         </div>
     </div>

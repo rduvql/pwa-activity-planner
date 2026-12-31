@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { mdiAlert, mdiCheckOutline, mdiCircleOutline, mdiHelpCircleOutline } from '@mdi/js';
-import { onMounted, onUnmounted, reactive, ref } from 'vue';
+import { onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import type { Activity, ActivityLinkItem, ActivityTaskItem } from '../types';
 import { formatDate } from '../utils/dateUtils';
+import { useImageStorage } from '../utils/imageStorage';
 import { googleCalendarLink, safeParseUrl } from '../utils/utils';
+
+const { getImage, isStoredImage } = useImageStorage();
 
 const COLORS_CLASS_MAPPING = {
     "white": {
@@ -40,6 +43,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     update: [activity: Activity];
+    uploadImage: [id: string, file: File];
     delete: [id: string];
     restore: [activity: Activity];
 }>();
@@ -59,8 +63,36 @@ const confirmDelete = ref(false);
 const confirmUncheckId = ref<string | null>(null);
 
 const fileInput = ref<HTMLInputElement | null>(null);
-const imagePreview = ref<string[]>(props.activity.image || []);
+const imagePreview = ref<{ source?: string; unavailable?: boolean; }[]>([]);
 const imageZoom = ref<string | undefined>(undefined);
+
+watch(() => props.activity.image, (images, _, onCleanup) => {
+    let active = true;
+    const urls: string[] = [];
+    imageZoom.value = undefined;
+    imagePreview.value = (images ?? []).map(image => isStoredImage(image) ? {} : { source: image });
+    onCleanup(() => {
+        active = false;
+        urls.forEach(url => URL.revokeObjectURL(url));
+    });
+
+    (images ?? []).forEach(async (image, index) => {
+        if (!isStoredImage(image)) return;
+        try {
+            const blob = await getImage(image);
+            if (!active) return;
+            if (!blob) {
+                imagePreview.value[index] = { unavailable: true };
+                return;
+            }
+            const source = URL.createObjectURL(blob);
+            urls.push(source);
+            imagePreview.value[index] = { source };
+        } catch {
+            if (active) imagePreview.value[index] = { unavailable: true };
+        }
+    });
+}, { immediate: true, deep: true });
 
 onMounted(() => {
     document.addEventListener('click', handleClickOutside);
@@ -92,26 +124,8 @@ const handleImageUpload = (event: Event) => {
     const target = event.target as HTMLInputElement;
     const file = target.files?.[0];
 
-    if (!file) return;
-
-    // Check file size (max 2MB to avoid localStorage issues)
-    if (file.size > 2 * 1024 * 1024) {
-        alert('Image too large! Please choose an image smaller than 2MB.');
-        return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        if (props.backupMode) return;
-        const base64 = e.target?.result as string;
-        imagePreview.value = [...imagePreview.value, base64];
-
-        emit('update', {
-            ...props.activity,
-            image: [...props.activity.image, base64]
-        });
-    };
-    reader.readAsDataURL(file);
+    target.value = '';
+    if (file) emit('uploadImage', props.activity.id, file);
 };
 
 const addTaskOrLink = () => {
@@ -224,20 +238,14 @@ const handleDeleteLink = (id: string, event: MouseEvent) => {
 
 const handleDeleteImage = (index: number, event: MouseEvent) => {
     if (props.backupMode) return;
-    console.log("handleDeleteImage");
     event.stopPropagation();
 
     if (imageToDelete.value === `${index}`) {
 
-        imagePreview.value.splice(index, 1);
-
         emit('update', {
             ...props.activity,
-            image: imagePreview.value
+            image: props.activity.image.filter((_, position) => position !== index)
         });
-        if (fileInput.value) {
-            fileInput.value.value = '';
-        }
         imageToDelete.value = null;
     } else {
         imageToDelete.value = `${index}`;
@@ -397,12 +405,12 @@ const daysFromNow = (date: number | string | Date): string => {
             <div class="flex gap-2">
                 <button
                     @click="saveEdit"
-                    class="px-3 py-1 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 text-sm">
+                    class="px-3 py-1 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 text-md">
                     Save
                 </button>
                 <button
                     @click="cancelEdit"
-                    class="px-3 py-1 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 text-sm">
+                    class="px-3 py-1 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 text-md">
                     Cancel
                 </button>
             </div>
@@ -425,7 +433,7 @@ const daysFromNow = (date: number | string | Date): string => {
                     ]">
 
                     <span
-                        class="text-green-600 text-sm font-medium"
+                        class="text-green-600 text-md font-medium"
                         @click="toggleTaskCheckbox(task.id, $event as any)">
                         <svg v-if="task.completed && confirmUncheckId !== task.id"
                             class="w-[1.5em] h-[1.5em] shrink-0" viewBox="0 0 24 24">
@@ -442,7 +450,7 @@ const daysFromNow = (date: number | string | Date): string => {
                     </span>
                     <label
                         :class="[
-                            'flex-1 text-sm',
+                            'flex-1 text-md',
                             'select-none',
                             task.completed ? 'line-through text-gray-400' : 'text-gray-700'
                         ]"
@@ -485,12 +493,12 @@ const daysFromNow = (date: number | string | Date): string => {
                     :key="link.id"
                     :class="[
                         'flex items-center gap-2 p-1 rounded-sm transition-colors duration-200',
-                        taskToDelete === link.id ? 'bg-red-900/30 border border-red-500/50' : ''
+                        taskToDelete === link.id ? 'bg-red-200 border border-red-500' : ''
                     ]">
 
                     <span
                         :class="[
-                            'flex-1 text-sm text-blue-600 underline text-ellipsis overflow-hidden whitespace-nowrap',
+                            'flex-1 text-md text-blue-600 underline text-ellipsis overflow-hidden whitespace-nowrap',
                         ]">
                         <a target="_blank" :href="link.url">{{ formatLink(link.url) }}</a>
                     </span>
@@ -501,12 +509,12 @@ const daysFromNow = (date: number | string | Date): string => {
                         :class="[
                             'rounded-sm transition-all duration-200',
                             taskToDelete === link.id
-                                ? 'text-red-400 hover:text-red-300 opacity-100'
+                                ? 'text-red-500 hover:text-red-300 opacity-100'
                                 : 'text-black-500 hover:text-black-400 '
                         ]"
                         :title="taskToDelete === link.id ? 'Click again to confirm deletion' : 'Delete task'">
 
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none"
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 24 24" fill="none"
                             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="3 6 5 6 21 6"></polyline>
                             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
@@ -519,17 +527,19 @@ const daysFromNow = (date: number | string | Date): string => {
             </div>
 
             <div v-if="imagePreview.length" class="relative group grid grid-cols-4">
-                <div v-for="(imgg, idx) in imagePreview" class="mb-4">
+                <div v-for="(image, idx) in imagePreview" :key="idx" class="mb-4">
                     <img
-                        :src="imgg"
+                        v-if="image.source"
+                        :src="image.source"
                         alt="Activity image"
                         class="h-14 w-14 object-cover rounded-md mb-4"
-                        @click="imageZoom = imgg" />
+                        @click="imageZoom = image.source" />
+                    <p v-else-if="image.unavailable" class="mb-4 text-md text-gray-600">Image unavailable</p>
 
                     <button v-if="!backupMode"
                         data-delete-image
                         @click="handleDeleteImage(idx, $event)"
-                        class="top-2 right-2 bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-md text-sm  group-hover:opacity-100 transition">
+                        class="top-2 right-2 bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-md text-md  group-hover:opacity-100 transition">
                         {{ `${idx}` === imageToDelete ? 'Confirm ?' : 'Remove' }}
                     </button>
                 </div>
@@ -552,17 +562,18 @@ const daysFromNow = (date: number | string | Date): string => {
                     @keyup.enter="addTaskOrLink"
                     type="text"
                     placeholder="Add task or link"
-                    class="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-hidden focus:ring-2 focus:ring-indigo-500" />
+                    class="flex-1 px-3 py-2 text-md border border-gray-300 rounded-md focus:outline-hidden focus:ring-2 focus:ring-indigo-500" />
 
                 <button
                     @click="addTaskOrLink"
-                    class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 text-sm font-medium">
+                    class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 text-md font-medium">
                     Add
                 </button>
 
                 <button
+                    aria-label="Upload image"
                     @click="fileInput?.click()"
-                    class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 text-sm font-medium">
+                    class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 text-md font-medium">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
